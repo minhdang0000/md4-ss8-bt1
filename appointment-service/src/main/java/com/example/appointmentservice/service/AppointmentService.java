@@ -16,12 +16,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final RestClient.Builder restClientBuilder;
+    private final DoctorClientService doctorClientService;
 
     public Appointment createAppointment(AppointmentRequest request) {
+        doctorClientService.validateDoctorExists(request.getDoctorId());
         AppointmentStatus appointmentStatus;
-        if(request.getStatus() != null){
+        if (request.getStatus() != null) {
             appointmentStatus = request.getStatus();
-        }else{
+        } else {
             appointmentStatus = AppointmentStatus.PENDING;
         }
         Appointment appointment = Appointment.builder()
@@ -35,38 +37,20 @@ public class AppointmentService {
     }
 
     private void validatePatientExists(Long patientId) {
-        if(patientId == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Patient Id cannot be null");
+        if (patientId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Patient Id cannot be null");
         }
-        try{
+        try {
             restClientBuilder.build()
                     .get()
                     .uri("http://patient-service/api/v1/patients/{id}", patientId)
                     .retrieve()
                     .toBodilessEntity();
-        }catch (RestClientResponseException ex){
-            if(ex.getStatusCode() == HttpStatus.NOT_FOUND){
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Patient not found");
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode() == HttpStatus.NOT_FOUND) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Patient not found");
             }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Failed to verify patient");
-        }
-    }
-
-    private void validateDoctorExists(Long doctorId) {
-        if(doctorId == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Doctor Id cannot be null");
-        }
-        try{
-            restClientBuilder.build()
-                    .get()
-                    .uri("http://doctor-service/api/v1/doctors/{id}", doctorId)
-                    .retrieve()
-                    .toBodilessEntity();
-        }catch (RestClientResponseException ex){
-            if(ex.getStatusCode() == HttpStatus.NOT_FOUND){
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Doctor not found");
-            }
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Failed to verify doctor");
         }
     }
 }
